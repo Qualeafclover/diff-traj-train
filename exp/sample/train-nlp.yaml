@@ -1,0 +1,78 @@
+trainer:
+  max_steps: &max_steps 1000
+  val_check_interval: &val_inter 100
+  check_val_every_n_epoch: null
+  max_epochs: -1
+
+callbacks:
+  - type: pl_callback
+    name: LearningRateMonitor
+    params:
+      logging_interval: step
+  - type: SymlinkBestCheckpoint
+    params:
+      best_filename: best-checkpoint.ckpt
+      save_top_k: -1
+      filename: "{step:06d}"
+      monitor: val/loss
+      mode: min
+  - type: LRPlateau
+    params:
+      name: progress/lr_plateau
+      lookout_param: val/loss
+      mode: min
+      factor: 0.5
+      warmup_ratio: &warmup_ratio 0.1
+      patience: 3
+      cooldown: 3
+      logging: true
+
+task:
+  type: TextClassification
+
+  model:
+    type: sequence_classification_autoclasses
+    params:
+      pretrained_model_name_or_path: google/bert_uncased_L-2_H-128_A-2
+      seed: 24601
+    model_input: [&dim 128]
+
+  loss:
+    type: torch_loss
+    params:
+      name: CrossEntropyLoss
+
+  metrics:
+    - {type: TopKAccuracy, name: top1, params: {k: 1}}
+
+  optimizer:
+    type: torch_optimizer
+    params:
+      optimizer_name: AdamW
+      lr: 1.0e-3
+
+  scheduler:
+    type: ListenerLR
+    params: 
+      total_steps: *max_steps
+      warmup_ratio: *warmup_ratio
+      warmup_lr_ratio: 0.1
+    config_params:
+      interval: step
+      frequency: 1
+      name: progress/lr
+
+dataset:
+  type: SST2
+  params:
+    reformat_tts: 0.2
+
+  tokenizer:
+    type: pretrained_auto_tokenizer
+    params:
+      pretrained_model_name_or_path: bert-base-uncased
+
+  dataloader:
+    paired: false
+    batch_size: 128
+    shuffle_seed: 4859
