@@ -31,6 +31,10 @@ class ImageClassification(pl.LightningModule):
             logger.info(f"Model: \n{summary}")
 
         self.loss_fn = getattr(metrics, self.task_config.loss.type)(**self.task_config.loss.params)
+        self.binary_loss = isinstance(
+            self.loss_fn,
+            (torch.nn.BCELoss, torch.nn.BCEWithLogitsLoss),
+        )
         logger.info(f"Loss: {self.loss_fn}")
 
         self.metrics_dict = {
@@ -46,7 +50,13 @@ class ImageClassification(pl.LightningModule):
     def get_pred_and_loss(self, batch):
         x, y = batch["image"], batch["label"]
         pred = self(x)
-        loss = self.loss_fn(pred, y)
+        if self.binary_loss:
+            pred_for_loss = pred.squeeze(-1)
+            y_for_loss = y.float()
+        else:
+            pred_for_loss = pred
+            y_for_loss = y
+        loss = self.loss_fn(pred_for_loss, y_for_loss)
         return pred, loss
 
     def accumulate_log(self, metrics: dict[str, float]):

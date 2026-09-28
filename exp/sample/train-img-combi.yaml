@@ -72,6 +72,5 @@ dataset:
       - {type: torchvision_transform, name: Normalize, params: {mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225]}}
 
   dataloader:
-    paired: true
     batch_size: 128
     shuffle_seed: 4859

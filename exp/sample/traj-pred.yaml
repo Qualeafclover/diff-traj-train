@@ -1,0 +1,59 @@
+trainer:
+  max_steps: &max_steps 2000
+  val_check_interval: &val_inter 100
+  check_val_every_n_epoch: null
+  max_epochs: -1
+
+callbacks:
+  - type: pl_callback
+    name: LearningRateMonitor
+    params:
+      logging_interval: step
+
+task:
+  type: TrajectoryPrediction
+
+  model:
+    type: diffusion_dnn_autofeats
+    params:
+      nodes: [256, 256]
+      activations: [SiLU, SiLU, Identity]
+  
+  loss:
+    type: torch_loss
+    params:
+      name: MSELoss
+  
+  metrics: []
+
+  optimizer:
+    type: torch_optimizer
+    params:
+      optimizer_name: AdamW
+      lr: 3.0e-4
+
+  scheduler:
+    type: torch_scheduler
+    params:
+      name: ChainedScheduler
+      schedulers:
+        - {name: LinearLR, params: {start_factor: 0.1, total_iters: *val_inter}}
+        - {name: CosineAnnealingLR, params: {T_max: *max_steps}}
+    config_params:
+      interval: step
+      frequency: 1
+      name: progress/lr
+
+dataset:
+  type: TrajectoryDataset
+  params: 
+    train_path: ./data/mini-traj/train.pt
+    valid_path: ./data/mini-traj/valid.pt
+
+  transforms:
+    train: []
+    validation: []
+  
+  dataloader:
+    batch_size: 64
+    shuffle_seed: 4859

@@ -29,7 +29,7 @@ def parse_args():
         "--ds-in-memory", action="store_true", default=False,
     )
     parser.add_argument(
-        "--log-every-n-steps", type=int, default=50,
+        "--log-every-n-steps", type=int, default=10,
     )
     parser.add_argument(
         "--runs-dir", type=str, default=f"runs/{Path(__file__).stem}",
@@ -123,21 +123,19 @@ def main():
         except Exception as exc:
             logger.info(f"Skipping test: failed to build test dataloader ({exc}).")
 
-    if trainer.checkpoint_callbacks and has_test_dataloader:
+    if has_test_dataloader:
         best_ckpt_path = None
         for cb in checkpoint_callbacks:
             if cb.best_model_path:
                 best_ckpt_path = cb.best_model_path
                 break
 
-        if not best_ckpt_path or not Path(best_ckpt_path).exists():
-            logger.warning(
-                "Skipping test because best checkpoint path does not exist: %s",
-                best_ckpt_path,
-            )
-        else:
+        if best_ckpt_path and Path(best_ckpt_path).exists():
             logger.info(f"Running test with best checkpoint: {best_ckpt_path}")
             trainer.test(model=task, datamodule=datamodule, ckpt_path=best_ckpt_path)
+        else:
+            logger.info("Running test with the final in-memory model")
+            trainer.test(model=task, datamodule=datamodule)
 
     logger.log(TELEGRAM, f"Training finished. Run directory: {run_dir}")
 

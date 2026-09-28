@@ -2,10 +2,18 @@
 import copy
 from typing import Any, cast
 
+import numpy as np
 import torch
 import torchvision
 from rich.progress import track
 from torch.utils.data import Dataset
+
+
+def resolve_shuffle_seed(seed: int | None) -> int:
+    """Return a valid PyTorch seed, generating one when the config uses null."""
+    if seed is not None:
+        return int(seed)
+    return int(np.random.default_rng().integers(0, 2**63 - 1))
 
 
 def image_classification_collate_fn(batch):

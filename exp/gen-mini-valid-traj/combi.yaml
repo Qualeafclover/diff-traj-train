@@ -1,0 +1,84 @@
+trainer:
+  max_steps: &max_steps 500
+  val_check_interval: &val_inter 10
+  check_val_every_n_epoch: null
+  max_epochs: -1
+
+callbacks:
+  - type: pl_callback
+    name: LearningRateMonitor
+    params:
+      logging_interval: step
+  - type: Freeze
+    params:
+      layer_names: [head]
+  - type: StoreLayers
+    params:
+      layer_names: [head]
+      dirpath: stored_layers
+      filename: "layers-step={step:06d}.pt"
+
+task:
+  type: ImageClassification
+
+  model:
+    type: timm_autoclasses
+    params:
+      model_name: test_vit
+      pretrained: true
+      seed: null
+    model_input: [3, &dim 224, *dim]
+
+  loss:
+    type: torch_loss
+    params:
+      name: BCEWithLogitsLoss
+
+  metrics:
+    - {type: BinaryAccuracy, name: accuracy, params: {}}
+
+  optimizer:
+    type: torch_optimizer
+    params:
+      optimizer_name: SGD
+      lr: 3.0e-3
+
+  scheduler:
+    type: torch_scheduler
+    params:
+      name: ConstantLR
+      factor: 1.0
+      total_iters: 0
+    config_params:
+      interval: step
+      frequency: 1
+      name: progress/lr
+
+dataset:
+  type: pos_neg
+  pos_neg_indexes: !combination
+    name: pairs
+    pairs: {
+      "4041": [40, 41], "4243": [42, 43], "4445": [44, 45], "4647": [46, 47], "4849": [48, 49],
+      "5051": [50, 51], "5253": [52, 53], "5455": [54, 55], "5657": [56, 57], "5859": [58, 59],
+      "6061": [60, 61], "6263": [62, 63], "6465": [64, 65], "6667": [66, 67], "6869": [68, 69],
+      "7071": [70, 71], "7273": [72, 73], "7475": [74, 75], "7677": [76, 77], "7879": [78, 79],
+      "8081": [80, 81], "8283": [82, 83], "8485": [84, 85], "8687": [86, 87], "8889": [88, 89],
+      "9091": [90, 91], "9293": [92, 93], "9495": [94, 95], "9697": [96, 97], "9899": [98, 99],
+    }
+  pos_neg_name: CIFAR100
+
+  params:
+    reformat_tts: 0.2
+
+  transforms:
+    train: &transform
+      - {type: torchvision_transform, name: ToTensor, params: {}}
+      - {type: torchvision_transform, name: Resize, params: {size: [*dim, *dim]}}
+      - {type: torchvision_transform, name: Normalize, params: {mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225]}}
+    validation: *transform
+
+  dataloader:
+    paired: true
+    batch_size: 16
+    shuffle_seed: null

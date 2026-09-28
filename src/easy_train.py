@@ -22,8 +22,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--exp-name", type=str, required=True)
     parser.add_argument("--max-concurrent", type=int, default=4)
-    parser.add_argument("--cpus-each", type=int, default=4)
-    parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--cpus-each", type=int, default=8)
+    parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
 
     project_root = get_project_root()
@@ -110,8 +110,8 @@ touch {shlex.quote(str(donefile))}
             if job_state == "RUNNING":
                 print(f"Job {job_id} is now running")
                 break
-            elif job_state == "PENDING":
-                print(f"Job {job_id} is pending{'.' * (counter % 6)}{' ' * 30}", end="\r")
+            elif job_state in ("PENDING", "CONFIGURING"):
+                print(f"Job {job_id} is {job_state}{'.' * (counter % 6)}{' ' * 30}", end="\r")
                 time.sleep(DELAY)
             else:
                 print(f"Job {job_id} is in unexpected state: {job_state}")

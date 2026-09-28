@@ -65,6 +65,5 @@ dataset:
     validation: *transform
 
   dataloader:
-    paired: true
     batch_size: 128
     shuffle_seed: 4859

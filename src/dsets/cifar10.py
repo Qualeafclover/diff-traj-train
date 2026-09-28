@@ -10,6 +10,7 @@ from dsets.dset_utils import (
     InMemoryDataset,
     clone_with_transform,
     image_classification_collate_fn,
+    resolve_shuffle_seed,
 )
 from utils.get_root import get_project_root
 
@@ -20,7 +21,8 @@ class CIFAR10(pl.LightningDataModule):
         super().__init__()
         self.args = args
         self.data_config = data_config
-        self.rng = np.random.default_rng(self.data_config.dataloader.shuffle_seed)
+        self.shuffle_seed = resolve_shuffle_seed(self.data_config.dataloader.shuffle_seed)
+        self.rng = np.random.default_rng(self.shuffle_seed)
         self.setup_done = False
 
     def setup(self, stage=None, verbose=True):
@@ -85,7 +87,7 @@ class CIFAR10(pl.LightningDataModule):
             batch_size=self.data_config.dataloader.batch_size,
             num_workers=num_workers,
             shuffle=True,
-            generator=torch.Generator().manual_seed(self.data_config.dataloader.shuffle_seed),
+            generator=torch.Generator().manual_seed(self.shuffle_seed),
             persistent_workers=num_workers > 0,
             collate_fn=image_classification_collate_fn,
         )
