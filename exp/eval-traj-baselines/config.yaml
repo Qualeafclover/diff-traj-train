@@ -1,0 +1,28 @@
+# Baseline forecasters (no training) on the validation trajectories.
+# Run: uv run python src/eval_forecast.py --config exp/eval-traj-baselines/config.yaml
+data:
+  experiment: gen-mini-valid-traj
+  # Snapshots are stored every 10 steps; 2 gives 20-step spacing between history points.
+  snapshot_stride: 2
+
+protocol:
+  type: OneShot
+  params:
+    # All methods share cutoffs, so the first usable one needs the longest history (K=10 -> step 180).
+    first_cutoff: 200
+    cutoff_every: 80
+    horizons: [20, 40, 100, 200, 400, 800]
+
+evaluator:
+  type: FrozenFeatureHead
+  params:
+    cache_path: runs/extrapolate-traj/val_features_all.pt
+
+forecasters:
+  - {name: no change, type: NoChange}
+  - {name: "linear, K=3", type: LinearFit, params: {k: 3}}
+  - {name: "linear, K=10", type: LinearFit, params: {k: 10}}
+  - {name: "decaying, K=5", type: DecayFit, params: {k: 5}}
+  - {name: "decaying, K=10", type: DecayFit, params: {k: 10}}
+  - {name: "EMA, K=10, 0.8", type: Ema, params: {k: 10, decay: 0.8}}
+  - {name: "EMA, K=10, 0.5", type: Ema, params: {k: 10, decay: 0.5}}

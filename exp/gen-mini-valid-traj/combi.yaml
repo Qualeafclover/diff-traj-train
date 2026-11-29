@@ -1,6 +1,9 @@
+# Validation trajectories: held-out classes, two runs (a/b) per subset to measure run-to-run noise.
+# Subsets: 30 distinct random 10-class subsets of classes 40-99,
+# drawn with np.random.default_rng(2) (10 without replacement, sorted).
 trainer:
-  max_steps: &max_steps 500
-  val_check_interval: &val_inter 10
+  max_steps: &max_steps 2000
+  val_check_interval: &val_inter 50
   check_val_every_n_epoch: null
   max_epochs: -1
 
@@ -17,6 +20,7 @@ callbacks:
       layer_names: [head]
       dirpath: stored_layers
       filename: "layers-step={step:06d}.pt"
+      every_n_steps: 10
 
 task:
   type: ImageClassification
@@ -26,16 +30,21 @@ task:
     params:
       model_name: test_vit
       pretrained: true
-      seed: null
+      seed: !combination
+        name: run
+        pairs: {
+          "a": null, "b": null,
+        }
+      head_hidden: [32]
     model_input: [3, &dim 224, *dim]
 
   loss:
     type: torch_loss
     params:
-      name: BCEWithLogitsLoss
+      name: CrossEntropyLoss
 
   metrics:
-    - {type: BinaryAccuracy, name: accuracy, params: {}}
+    - {type: TopKAccuracy, name: accuracy, params: {k: 1}}
 
   optimizer:
     type: torch_optimizer
@@ -55,18 +64,42 @@ task:
       name: progress/lr
 
 dataset:
-  type: pos_neg
-  pos_neg_indexes: !combination
-    name: pairs
+  type: NWay
+  n_way_indexes: !combination
+    name: subset
     pairs: {
-      "4041": [40, 41], "4243": [42, 43], "4445": [44, 45], "4647": [46, 47], "4849": [48, 49],
-      "5051": [50, 51], "5253": [52, 53], "5455": [54, 55], "5657": [56, 57], "5859": [58, 59],
-      "6061": [60, 61], "6263": [62, 63], "6465": [64, 65], "6667": [66, 67], "6869": [68, 69],
-      "7071": [70, 71], "7273": [72, 73], "7475": [74, 75], "7677": [76, 77], "7879": [78, 79],
-      "8081": [80, 81], "8283": [82, 83], "8485": [84, 85], "8687": [86, 87], "8889": [88, 89],
-      "9091": [90, 91], "9293": [92, 93], "9495": [94, 95], "9697": [96, 97], "9899": [98, 99],
+      "v00": [45, 53, 56, 59, 62, 65, 76, 82, 85, 97],
+      "v01": [48, 54, 55, 64, 69, 73, 79, 81, 96, 98],
+      "v02": [42, 49, 57, 58, 68, 71, 79, 86, 91, 98],
+      "v03": [45, 51, 64, 65, 69, 70, 80, 90, 91, 92],
+      "v04": [44, 51, 63, 64, 65, 66, 75, 84, 89, 99],
+      "v05": [42, 45, 51, 53, 56, 66, 67, 69, 73, 80],
+      "v06": [45, 49, 50, 59, 61, 69, 79, 81, 95, 99],
+      "v07": [45, 54, 63, 66, 69, 74, 75, 76, 98, 99],
+      "v08": [42, 45, 46, 52, 68, 69, 72, 78, 90, 96],
+      "v09": [40, 43, 46, 55, 65, 68, 70, 73, 85, 87],
+      "v10": [40, 48, 52, 59, 68, 74, 81, 89, 90, 96],
+      "v11": [43, 51, 55, 64, 73, 78, 86, 90, 96, 97],
+      "v12": [43, 53, 54, 84, 85, 86, 89, 90, 93, 98],
+      "v13": [59, 63, 66, 72, 75, 83, 84, 86, 89, 98],
+      "v14": [42, 46, 51, 60, 71, 74, 76, 81, 87, 97],
+      "v15": [50, 51, 54, 64, 65, 67, 71, 75, 82, 86],
+      "v16": [45, 59, 61, 68, 71, 73, 75, 79, 82, 94],
+      "v17": [41, 48, 52, 60, 61, 72, 85, 89, 90, 96],
+      "v18": [40, 43, 49, 55, 61, 63, 69, 76, 87, 95],
+      "v19": [43, 46, 50, 51, 55, 62, 77, 83, 86, 90],
+      "v20": [44, 53, 54, 67, 75, 80, 87, 91, 94, 97],
+      "v21": [49, 53, 60, 64, 66, 69, 87, 88, 95, 99],
+      "v22": [43, 44, 52, 54, 59, 78, 83, 87, 92, 93],
+      "v23": [48, 54, 56, 63, 69, 74, 87, 92, 98, 99],
+      "v24": [43, 45, 46, 49, 50, 52, 58, 60, 61, 82],
+      "v25": [52, 54, 63, 67, 68, 77, 88, 89, 90, 95],
+      "v26": [48, 50, 53, 58, 76, 81, 89, 91, 92, 95],
+      "v27": [43, 45, 53, 56, 58, 59, 68, 78, 90, 97],
+      "v28": [41, 52, 59, 60, 64, 65, 72, 76, 79, 89],
+      "v29": [40, 42, 50, 54, 59, 61, 62, 65, 68, 83],
     }
-  pos_neg_name: CIFAR100
+  n_way_name: CIFAR100
 
   params:
     reformat_tts: 0.2
@@ -79,6 +112,5 @@ dataset:
     validation: *transform
 
   dataloader:
-    paired: true
     batch_size: 16
     shuffle_seed: null

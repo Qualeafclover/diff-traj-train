@@ -18,6 +18,7 @@ task:
     params:
       nodes: [256, 256]
       activations: [SiLU, SiLU, Identity]
+      residual: true
   
   loss:
     type: torch_loss

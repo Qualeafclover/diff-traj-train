@@ -6,32 +6,87 @@ from torch.utils.data import DataLoader, Dataset
 from dsets.dset_utils import image_classification_collate_fn, resolve_shuffle_seed
 
 
-def gen_pos_neg_ds(dataset: Dataset, idx1: int, idx2: int) -> Dataset:
-    """Create a binary dataset from two class indexes."""
-    return PosNegDataset(dataset, (idx1, idx2))
+def gen_pos_neg_ds(
+    dataset: Dataset,
+    idx1: int,
+    idx2: int,
+    *,
+    segment_index: int = 0,
+    num_segments: int = 1,
+    segment_indexes: tuple[int, ...] | list[int] | None = None,
+) -> Dataset:
+    """Create a binary dataset from one or more deterministic segments."""
+    return PosNegDataset(
+        dataset,
+        (idx1, idx2),
+        segment_index=segment_index,
+        num_segments=num_segments,
+        segment_indexes=segment_indexes,
+    )
 
 
 class PosNegDataset(Dataset):
     """Filter a dataset to two classes and remap their labels to 0 and 1."""
 
-    def __init__(self, dataset: Dataset, indexes: tuple[int, int]):
+    def __init__(
+        self,
+        dataset: Dataset,
+        indexes: tuple[int, int],
+        *,
+        segment_index: int = 0,
+        num_segments: int = 1,
+        segment_indexes: tuple[int, ...] | list[int] | None = None,
+    ):
         self.dataset = dataset
         self.indexes = indexes
+
+        if num_segments < 1:
+            raise ValueError(f"num_segments must be positive, got {num_segments}")
+        if segment_indexes is not None and segment_index != 0:
+            raise ValueError("Specify either segment_index or segment_indexes, not both")
+        if segment_indexes is None:
+            segment_indexes = [segment_index]
+        else:
+            segment_indexes = [int(index) for index in segment_indexes]
+        if not segment_indexes:
+            raise ValueError("segment_indexes must contain at least one segment")
+        if len(set(segment_indexes)) != len(segment_indexes):
+            raise ValueError("segment_indexes must not contain duplicates")
+        if any(index < 0 or index >= num_segments for index in segment_indexes):
+            raise ValueError(
+                f"segment_indexes must contain values in [0, {num_segments}), "
+                f"got {segment_indexes}"
+            )
+        self.segment_indexes = tuple(segment_indexes)
+        self.segment_index = self.segment_indexes[0]
+        self.num_segments = num_segments
 
         source_classes = dataset.classes
         self.classes = [source_classes[indexes[0]], source_classes[indexes[1]]]
         self._indices = []
         self._labels = []
 
+        # Segment each class separately so every selected segment preserves the
+        # same positive/negative structure. ``np.array_split`` also handles
+        # class sizes that are not evenly divisible by ``num_segments``.
+        class_indices = {indexes[0]: [], indexes[1]: []}
         for source_index in range(len(dataset)):
             _, label = dataset[source_index]
             label = int(label)
             if label == indexes[0]:
-                self._indices.append(source_index)
-                self._labels.append(0)
+                class_indices[indexes[0]].append(source_index)
             elif label == indexes[1]:
-                self._indices.append(source_index)
-                self._labels.append(1)
+                class_indices[indexes[1]].append(source_index)
+
+        for class_position, source_class in enumerate(indexes):
+            segments = np.array_split(class_indices[source_class], num_segments)
+            selected_indices = [
+                source_index
+                for segment_index in self.segment_indexes
+                for source_index in segments[segment_index].tolist()
+            ]
+            self._indices.extend(selected_indices)
+            self._labels.extend([class_position] * len(selected_indices))
 
     @property
     def targets(self):
@@ -81,7 +136,18 @@ class PosNeg(pl.LightningDataModule):
                 f"pos_neg_indexes {indexes} are outside the source dataset's class range"
             )
 
-        self.train_ds = PosNegDataset(source.train_ds, indexes)
+        num_segments = int(getattr(self.data_config, "num_segments", 1))
+        segment_indexes = getattr(self.data_config, "segment_indexes", None)
+        if segment_indexes is not None:
+            segment_indexes = [int(index) for index in segment_indexes]
+
+        self.train_ds = PosNegDataset(
+            source.train_ds,
+            indexes,
+            num_segments=num_segments,
+            segment_index=int(getattr(self.data_config, "segment_index", 0)),
+            segment_indexes=segment_indexes,
+        )
         self.valid_ds = PosNegDataset(source.valid_ds, indexes)
         self.test_ds = PosNegDataset(source.test_ds, indexes)
         self.info = {
@@ -123,7 +189,3 @@ class PosNeg(pl.LightningDataModule):
             persistent_workers=num_workers > 0,
             collate_fn=image_classification_collate_fn,
         )
-
-
-# The config uses `type: pos_neg`, and train_model resolves dataset types by name.
-pos_neg = PosNeg

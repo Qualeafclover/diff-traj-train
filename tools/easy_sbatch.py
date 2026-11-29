@@ -80,6 +80,7 @@ def suggest_sbatch(
         raise NoSuitableNodeError("No suitable node found.")
 
     return f"""#!/bin/bash
+#SBATCH --account=cluster_users
 #SBATCH --partition={partition}
 #SBATCH --nodelist={nodelist}
 #SBATCH --ntasks-per-node={gpu_req}
