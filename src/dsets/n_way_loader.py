@@ -1,20 +1,23 @@
 import numpy as np
 from torch.utils.data import Dataset, Subset
 
+from dsets.dset_utils import LabeledDataset
 from dsets.pos_neg_loader import PosNeg
 
 
-def _source_labels(dataset: Dataset) -> list[int]:
+def _source_labels(dataset: LabeledDataset) -> list[int]:
     """Labels of every item in ``dataset``, read without loading images when possible.
 
     Handles a torchvision dataset with ``targets`` and a ``Subset`` of one. Anything
     else (e.g. an in-memory wrapper) falls back to indexing each item.
     """
-    if isinstance(dataset, Subset) and hasattr(dataset.dataset, "targets"):
-        targets = dataset.dataset.targets
-        return [int(targets[index]) for index in dataset.indices]
-    if hasattr(dataset, "targets"):
-        return [int(label) for label in dataset.targets]
+    if isinstance(dataset, Subset):
+        targets = getattr(dataset.dataset, "targets", None)
+        if targets is not None:
+            return [int(targets[index]) for index in dataset.indices]
+    targets = getattr(dataset, "targets", None)
+    if targets is not None:
+        return [int(label) for label in targets]
     return [int(dataset[index][1]) for index in range(len(dataset))]
 
 
@@ -28,7 +31,7 @@ class NWayDataset(Dataset):
 
     def __init__(
         self,
-        dataset: Dataset,
+        dataset: LabeledDataset,
         indexes: tuple[int, ...] | list[int],
         *,
         segment_index: int = 0,

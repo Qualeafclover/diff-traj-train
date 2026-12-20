@@ -1,0 +1,31 @@
+# Trained Introspection forecasters against the strongest baselines on the validation trajectories.
+# Train first: exp/train-introspection/paper.yaml and window.yaml.
+# Run: uv run python src/eval_forecast.py --config exp/eval-introspection/config.yaml
+data:
+  experiment: gen-mini-valid-traj
+  # Every stored snapshot: the paper's inputs (0, 0.4t, 0.7t, t) round to the 10-step grid they were
+  # trained on. Baselines use spacing 20, which matches exp/eval-traj-baselines (stride 2) exactly.
+  snapshot_stride: 1
+
+protocol:
+  type: OneShot
+  params:
+    first_cutoff: 200
+    cutoff_every: 80
+    horizons: [20, 40, 100, 200, 400, 800]
+
+evaluator:
+  type: FrozenFeatureHead
+  params:
+    cache_path: runs/extrapolate-traj/val_features_all.pt
+
+forecasters:
+  - {name: no change, type: NoChange}
+  - {name: "linear, K=10", type: LinearFit, params: {k: 10, spacing: 20}}
+  - {name: "decaying, K=10", type: DecayFit, params: {k: 10, spacing: 20}}
+  - name: "introspection, paper"
+    type: LearnedForecaster
+    params: {checkpoint: runs/train_model/train-introspection/paper/checkpoints/best.ckpt}
+  - name: "introspection, window"
+    type: LearnedForecaster
+    params: {checkpoint: runs/train_model/train-introspection/window/checkpoints/best.ckpt}

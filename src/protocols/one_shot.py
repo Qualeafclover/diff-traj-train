@@ -13,8 +13,8 @@ logger = logging.getLogger(__name__)
 class OneShot:
     """Forecast from each cutoff to several horizons and score against real SGD.
 
-    Every forecaster is scored on the same cutoffs: those with enough history for
-    the forecaster that needs the most, at or after ``first_cutoff`` and aligned to
+    Every forecaster is scored on the same cutoffs: those where every forecaster's
+    past selector finds its snapshots, at or after ``first_cutoff`` and aligned to
     ``cutoff_every``. Rows are one per run, forecaster, cutoff and horizon.
     """
 
@@ -36,13 +36,18 @@ class OneShot:
     def run(self, group: TrajectoryGroup, forecasters: dict[str, Forecaster], evaluator, real: pd.DataFrame) -> pd.DataFrame:
         steps = group.steps
         step_index = {int(step): i for i, step in enumerate(steps)}
-        max_history = max(forecaster.history for forecaster in forecasters.values())
+        # Each forecaster's past snapshots at every candidate cutoff (None where it can't be cut).
+        past_index = {
+            name: [forecaster.past.indices(steps, i) for i in range(len(steps))] for name, forecaster in forecasters.items()
+        }
         cutoffs = [
             i for i, step in enumerate(steps)
-            if i >= max_history - 1 and step >= self.first_cutoff and (step - self.first_cutoff) % self.cutoff_every == 0
+            if step >= self.first_cutoff
+            and (step - self.first_cutoff) % self.cutoff_every == 0
+            and all(index[i] is not None for index in past_index.values())
         ]
         if not cutoffs:
-            raise ValueError(f"No cutoffs for group {group.label}: check first_cutoff, cutoff_every and history lengths")
+            raise ValueError(f"No cutoffs for group {group.label}: check first_cutoff, cutoff_every and past selectors")
         logger.info(f"Group {group.label}: {len(cutoffs)} cutoffs from step {steps[cutoffs[0]]} to {steps[cutoffs[-1]]}")
 
         real_by_step = {step: frame.set_index("run").loc[group.names] for step, frame in real.groupby("step")}
@@ -53,8 +58,8 @@ class OneShot:
                 targets = [(h, step_index[int(steps[cutoff]) + h]) for h in self.horizons if int(steps[cutoff]) + h in step_index]
                 if not targets:
                     continue
-                past = trajectories[:, cutoff - forecaster.history + 1 : cutoff + 1]
-                past_steps = steps[cutoff - forecaster.history + 1 : cutoff + 1]
+                past = trajectories[:, past_index[name][cutoff]]
+                past_steps = steps[past_index[name][cutoff]]
                 target_steps = np.array([steps[target] for _, target in targets])
                 predicted = forecaster.predict(past, past_steps, target_steps, group.layout)
                 if predicted.shape != (len(trajectories), len(targets), trajectories.shape[2]):
@@ -103,7 +108,7 @@ class OneShot:
         final = real[real["step"] == real["step"].max()].copy()
         final["key"] = [re.sub(self.repeat_pattern, "", name) for name in final["run"]]
         counts = final.groupby(["group", "key"]).size()
-        repeated = counts[counts > 1].index
+        repeated = counts.loc[counts > 1].index
         if len(repeated) == 0:
             return None
         final = final.set_index(["group", "key"]).loc[repeated]

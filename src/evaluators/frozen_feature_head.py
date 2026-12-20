@@ -123,13 +123,13 @@ class FrozenFeatureHead:
         """Validation loss and accuracy of heads [runs, parameters], each on its own run's classes."""
         if len(heads) != len(self.run_classes):
             raise ValueError(f"Expected one head per run ({len(self.run_classes)}), got {len(heads)}")
-        heads = torch.from_numpy(np.asarray(heads, dtype=np.float64))
+        head_tensor = torch.from_numpy(np.asarray(heads, dtype=np.float64))
         losses = np.empty(len(heads))
         accuracies = np.empty(len(heads))
         run_classes = np.array([str(classes) for classes in self.run_classes])
         for classes, (features, labels) in self.class_data.items():
             mask = run_classes == str(classes)
-            logits = self.logits(heads[torch.from_numpy(mask)], features)
+            logits = self.logits(head_tensor[torch.from_numpy(mask)], features)
             labels = labels.expand(logits.shape[0], -1)
             if logits.shape[-1] == 1:
                 logits = logits[..., 0]

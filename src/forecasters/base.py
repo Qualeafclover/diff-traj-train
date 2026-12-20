@@ -1,17 +1,23 @@
 import numpy as np
 
-from trajs import ParamLayout
+from trajs import ParamLayout, PastSelector, Recent
 
 
 class Forecaster:
     """Predicts future parameters from a window of past snapshots.
 
-    Subclasses set ``history`` (how many past snapshots they need, ending at the
-    cutoff) and implement ``predict``. Learned forecasters load a trained
-    checkpoint in ``__init__``; training happens in a separate script.
+    Subclasses set ``past`` (a ``trajs.PastSelector``: which snapshots they see,
+    ending at the cutoff) and implement ``predict``. Learned forecasters load a
+    trained checkpoint in ``__init__`` and reuse the selector they were trained with;
+    training happens in a separate script.
     """
 
-    history: int = 1
+    past: PastSelector = Recent(1)
+
+    @property
+    def history(self) -> int:
+        """Number of past snapshots passed to ``predict``."""
+        return self.past.size
 
     def predict(
         self,

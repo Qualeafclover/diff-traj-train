@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 import timm
 import torch
@@ -31,8 +32,10 @@ def timm_autoclasses(
     """
     kwargs["num_classes"] = dataset_info["num_classes"]
 
-    def create():
-        model = timm.create_model(**kwargs)
+    def create() -> torch.nn.Module:
+        # Typed as Any: create_model returns a plain nn.Module, which doesn't
+        # declare timm's get_classifier() or pretrained_cfg.
+        model: Any = timm.create_model(**kwargs)
         if head_hidden:
             classifier = model.get_classifier()
             mlp = build_mlp_head(classifier.in_features, list(head_hidden), classifier.out_features, head_activation)

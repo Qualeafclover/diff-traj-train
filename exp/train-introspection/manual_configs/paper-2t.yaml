@@ -1,0 +1,76 @@
+# Introspection exactly as in the paper: weight at steps 0, 0.4t, 0.7t, t (x1000) -> weight at 2t,
+# 4-40-1 ReLU MLP, L1 loss, weights drawn 50/25/25 by movement, Adam 5e-4.
+# It only knows the 2t target, so the one-shot evaluation (fixed horizons) can't score it;
+# it's for the training-speedup protocol (jump to 2t during live training), and its own
+# validation curves (val/relative_error at 2t) are logged as usual.
+# Run: uv run python src/train_model.py --config exp/train-introspection/paper-2t.yaml
+trainer:
+  max_steps: 20000
+  val_check_interval: 1000
+  check_val_every_n_epoch: null
+  max_epochs: -1
+
+callbacks:
+  - type: pl_callback
+    name: LearningRateMonitor
+    params:
+      logging_interval: step
+  - type: SymlinkBestCheckpoint
+    params:
+      best_filename: best.ckpt
+      monitor: val/relative_error
+      mode: min
+      save_top_k: 1
+      filename: "{step:06d}"
+
+task:
+  type: TrajectoryForecast
+
+  model:
+    type: Introspection
+    params:
+      hidden: [40]
+      activation: ReLU
+      relative: false
+      normalize: fixed
+      scale: 1000.0
+      time_features: []
+      loss: l1
+      sampling: movement
+      weights_per_window: 512
+
+  optimizer:
+    type: torch_optimizer
+    params:
+      optimizer_name: Adam
+      lr: 5.0e-4
+
+  scheduler:
+    type: torch_scheduler
+    params:
+      name: ConstantLR
+      factor: 1.0
+      total_iters: 0
+    config_params:
+      interval: step
+      frequency: 1
+      name: progress/lr
+
+dataset:
+  type: TrajWindows
+  train_experiment: gen-mini-train-traj
+  val_experiment: gen-mini-valid-traj
+  past:
+    type: Proportional
+    params: {fractions: [0, 0.4, 0.7, 1.0]}
+  future:
+    type: Ratios
+    params: {ratios: [2.0]}
+  # 2t has to fit before step 2000, so usable cutoffs end at 1000.
+  cutoff_range: [200, null]
+  cutoff_every: null
+  val_cutoff_every: 80
+  samples_per_epoch: 20000
+  dataloader:
+    batch_size: 32
+    shuffle_seed: null

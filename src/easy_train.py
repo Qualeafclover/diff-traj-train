@@ -28,7 +28,7 @@ def main():
 
     project_root = get_project_root()
     experiment_dir = project_root / "exp" / args.exp_name
-    config_list = sorted((experiment_dir / "configs").glob("*.yaml"))
+    config_list = sorted(list((experiment_dir / "configs").glob("*.yaml")) + list((experiment_dir / "manual_configs").glob("*.yaml")))
     run_dir = project_root / "runs" / args.exp_name
     job_dir = experiment_dir / "jobs"
     log_dir = experiment_dir / "logs"

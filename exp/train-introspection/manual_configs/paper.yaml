@@ -1,0 +1,75 @@
+# Introspection (Sinha et al., ICLR 2017) with the paper's inputs, network, loss, scaling and sampling:
+# the weight at steps 0, 0.4t, 0.7t and t (x1000) -> 4-40-1 ReLU MLP, L1 loss, weights drawn 50/25/25 by movement.
+# Deviation from the paper, so the one-shot evaluation can score it: it predicts the evaluation's
+# fixed horizons, with the target ratio (target step / t; the paper's 2t is ratio 2) as a 5th input.
+# Run: uv run python src/train_model.py --config exp/train-introspection/paper.yaml
+trainer:
+  max_steps: 20000
+  val_check_interval: 1000
+  check_val_every_n_epoch: null
+  max_epochs: -1
+
+callbacks:
+  - type: pl_callback
+    name: LearningRateMonitor
+    params:
+      logging_interval: step
+  - type: SymlinkBestCheckpoint
+    params:
+      best_filename: best.ckpt
+      monitor: val/relative_error
+      mode: min
+      save_top_k: 1
+      filename: "{step:06d}"
+
+task:
+  type: TrajectoryForecast
+
+  model:
+    type: Introspection
+    params:
+      hidden: [40]
+      activation: ReLU
+      relative: false
+      normalize: fixed
+      scale: 1000.0
+      time_features: [ratio]
+      loss: l1
+      sampling: movement
+      weights_per_window: 512
+
+  optimizer:
+    type: torch_optimizer
+    params:
+      optimizer_name: Adam
+      lr: 5.0e-4
+
+  scheduler:
+    type: torch_scheduler
+    params:
+      name: ConstantLR
+      factor: 1.0
+      total_iters: 0
+    config_params:
+      interval: step
+      frequency: 1
+      name: progress/lr
+
+dataset:
+  type: TrajWindows
+  train_experiment: gen-mini-train-traj
+  val_experiment: gen-mini-valid-traj
+  past:
+    type: Proportional
+    params: {fractions: [0, 0.4, 0.7, 1.0]}
+  future:
+    type: Horizons
+    params: {horizons: [20, 40, 100, 200, 400, 800]}
+  # Same cutoffs as the evaluation (200 onward); horizons past step 2000 are masked out.
+  cutoff_range: [200, null]
+  cutoff_every: null
+  val_cutoff_every: 80
+  samples_per_epoch: 20000
+  dataloader:
+    batch_size: 32
+    shuffle_seed: null

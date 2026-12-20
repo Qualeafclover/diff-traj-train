@@ -2,12 +2,13 @@
 import numpy as np
 
 from forecasters.base import Forecaster
+from trajs import Recent
 
 
 class NoChange(Forecaster):
     """Keep the last observed parameters."""
 
-    history = 1
+    past = Recent(1)
 
     def predict(self, past, past_steps, target_steps, layout):
         return np.repeat(past[:, -1:], len(target_steps), axis=1)
@@ -16,10 +17,10 @@ class NoChange(Forecaster):
 class LinearFit(Forecaster):
     """Least-squares line through the last ``k`` snapshots, per parameter."""
 
-    def __init__(self, k: int):
+    def __init__(self, k: int, spacing: int | None = None):
         if k < 2:
             raise ValueError(f"LinearFit needs k >= 2, got {k}")
-        self.history = k
+        self.past = Recent(k, spacing)
 
     def predict(self, past, past_steps, target_steps, layout):
         past_steps = past_steps.astype(np.float64)
@@ -38,10 +39,10 @@ class DecayFit(Forecaster):
     the remaining travel is the geometric series of that decay.
     """
 
-    def __init__(self, k: int, min_rate: float = 0.5, max_rate: float = 0.999):
+    def __init__(self, k: int, min_rate: float = 0.5, max_rate: float = 0.999, spacing: int | None = None):
         if k < 3:
             raise ValueError(f"DecayFit needs k >= 3 to fit a rate, got {k}")
-        self.history = k
+        self.past = Recent(k, spacing)
         self.min_rate = min_rate
         self.max_rate = max_rate
 
@@ -71,10 +72,10 @@ class Ema(Forecaster):
     ``decay`` is per snapshot: weights are decay**(age), newest has age 0.
     """
 
-    def __init__(self, k: int, decay: float):
+    def __init__(self, k: int, decay: float, spacing: int | None = None):
         if not 0 < decay < 1:
             raise ValueError(f"decay must be in (0, 1), got {decay}")
-        self.history = k
+        self.past = Recent(k, spacing)
         self.decay = decay
 
     def predict(self, past, past_steps, target_steps, layout):

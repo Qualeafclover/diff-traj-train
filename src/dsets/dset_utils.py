@@ -1,12 +1,25 @@
 
 import copy
-from typing import Any, cast
+from typing import Any, Protocol, cast
 
 import numpy as np
 import torch
 import torchvision
 from rich.progress import track
 from torch.utils.data import Dataset
+
+
+class LabeledDataset(Protocol):
+    """A map-style dataset of (input, label) items with class names.
+
+    For example a torchvision dataset, or a ``Subset`` of one with ``classes`` set on it.
+    """
+
+    classes: list[str]
+
+    def __len__(self) -> int: ...
+
+    def __getitem__(self, index: int) -> tuple[Any, int]: ...
 
 
 def resolve_shuffle_seed(seed: int | None) -> int:

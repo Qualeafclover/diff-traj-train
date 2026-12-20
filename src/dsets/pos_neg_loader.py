@@ -3,11 +3,15 @@ import pytorch_lightning as pl
 import torch
 from torch.utils.data import DataLoader, Dataset
 
-from dsets.dset_utils import image_classification_collate_fn, resolve_shuffle_seed
+from dsets.dset_utils import (
+    LabeledDataset,
+    image_classification_collate_fn,
+    resolve_shuffle_seed,
+)
 
 
 def gen_pos_neg_ds(
-    dataset: Dataset,
+    dataset: LabeledDataset,
     idx1: int,
     idx2: int,
     *,
@@ -30,7 +34,7 @@ class PosNegDataset(Dataset):
 
     def __init__(
         self,
-        dataset: Dataset,
+        dataset: LabeledDataset,
         indexes: tuple[int, int],
         *,
         segment_index: int = 0,
